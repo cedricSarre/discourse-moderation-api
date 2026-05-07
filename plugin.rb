@@ -11,7 +11,7 @@
 # Declare dependencies required by moderation_api gem
 # These are needed because Discourse installs gems with --ignore-dependencies
 gem "multipart-post", "2.4.1", { require: false }
-gem "faraday-multipart", "1.1.1", { require: false }
+gem "faraday-multipart", "1.2.0", { require: false }
 gem "marcel", "1.0.4", { require: false }
 gem "moderation_api", "1.2.2", { require: false }
 
@@ -226,5 +226,3 @@ after_initialize do
 
 
 end
-
-
