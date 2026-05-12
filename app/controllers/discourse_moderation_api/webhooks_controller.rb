@@ -13,17 +13,28 @@ module DiscourseModerationApi
       # Get the system user for moderation actions
       @system_user = DiscourseModerationApi.system_user
       unless @system_user && @system_user.id > 0
-        Rails.logger.error("Moderation API bot user not found or has invalid ID: #{@system_user&.id}")
+        Rails.logger.error(
+          "Moderation API bot user not found or has invalid ID: #{@system_user&.id}",
+        )
         render json: { error: "System configuration error - bot user not available" }, status: 500
         return
       end
 
-      payload = JSON.parse(request.raw_post) rescue {}
+      payload =
+        begin
+          JSON.parse(request.raw_post)
+        rescue StandardError
+          {}
+        end
 
       # Check if the payload has type=QUEUE_ITEM_ACTION
       unless payload["type"] == "QUEUE_ITEM_ACTION"
         Rails.logger.info("Ignoring webhook with type: #{payload["type"]}")
-        render json: { status: "ignored", message: "Only QUEUE_ITEM_ACTION type is processed" }, status: 200
+        render json: {
+                 status: "ignored",
+                 message: "Only QUEUE_ITEM_ACTION type is processed",
+               },
+               status: 200
         return
       end
 
@@ -77,11 +88,12 @@ module DiscourseModerationApi
       end
 
       render json: {
-        status: "success",
-        action: action["key"],
-        content_id: content_id,
-        topic_id: context_id,
-      }, status: 200
+               status: "success",
+               action: action["key"],
+               content_id: content_id,
+               topic_id: context_id,
+             },
+             status: 200
     end
 
     private

@@ -25,16 +25,17 @@ module ::DiscourseModerationApi
   PLUGIN_NAME = "discourse-moderation-api"
 
   def self.system_user
-    @system_user ||= begin
-      user = User.find_by(username: "moderation_api_bot")
-      if user && user.id > 0
-        Rails.logger.info("Found existing Moderation API bot user with ID: #{user.id}")
-        user
-      else
-        Rails.logger.info("Creating new Moderation API bot user")
-        create_system_user
+    @system_user ||=
+      begin
+        user = User.find_by(username: "moderation_api_bot")
+        if user && user.id > 0
+          Rails.logger.info("Found existing Moderation API bot user with ID: #{user.id}")
+          user
+        else
+          Rails.logger.info("Creating new Moderation API bot user")
+          create_system_user
+        end
       end
-    end
   end
 
   def self.create_system_user
@@ -67,19 +68,21 @@ module ::DiscourseModerationApi
             avatar = UserAvatar.import_url_for_user(avatar_url, created_user)
           end
         end
-    
+
     # Verify the user was created successfully with a valid ID
     if user.id <= 0
       Rails.logger.error("Failed to create Moderation API bot user with valid ID: #{user.id}")
       raise "Failed to create Moderation API bot user with valid ID"
     end
-    
+
     Rails.logger.info("Successfully created Moderation API bot user with ID: #{user.id}")
     user
   end
 
   def self.should_moderate?(post)
-    Rails.logger.debug("LOG:ModerationAPI: Checking if post #{post&.id} should be moderated. #{post.inspect}")
+    Rails.logger.debug(
+      "LOG:ModerationAPI: Checking if post #{post&.id} should be moderated. #{post.inspect}",
+    )
 
     if post.blank? || !SiteSetting.moderation_api_enabled
       Rails.logger.debug("LOG:ModerationAPI: Skipping - post is blank or moderation not enabled")
@@ -88,7 +91,9 @@ module ::DiscourseModerationApi
 
     # Skip if post already has errors
     if post.errors.present?
-      Rails.logger.debug("LOG:ModerationAPI: Skipping - post has errors: #{post.errors.full_messages}")
+      Rails.logger.debug(
+        "LOG:ModerationAPI: Skipping - post has errors: #{post.errors.full_messages}",
+      )
       return false
     end
 
@@ -97,7 +102,7 @@ module ::DiscourseModerationApi
       Rails.logger.debug("LOG:ModerationAPI: Skipping - system message or no user")
       return false
     end
-    
+
     # don't check trashed topics
     if !post.topic || post.topic.trashed?
       Rails.logger.debug("LOG:ModerationAPI: Skipping - topic is trashed or missing")
@@ -159,9 +164,7 @@ module ::DiscourseModerationApi
     # Hide the post so no one sees it until a moderator checks
     post.update!(hidden: true)
     # if first post in topic, hide the topic
-    if post.post_number == 1
-      post.topic.update!(visible: false)
-    end
+    post.topic.update!(visible: false) if post.post_number == 1
     # Actually delete the post because it comes in again when the reviewable is approved
     # PostDestroyer.new(system_user, post).destroy
 
@@ -197,7 +200,8 @@ after_initialize do
 
   # Check before creation only if we're in blocking mode
   on(:before_create_post) do |post, params|
-    if pre_create_behaviours.include?(SiteSetting.moderation_api_flagging_behavior) && DiscourseModerationApi.should_moderate?(post)
+    if pre_create_behaviours.include?(SiteSetting.moderation_api_flagging_behavior) &&
+         DiscourseModerationApi.should_moderate?(post)
       analysis = DiscourseModerationApi::ModerationService.analyze_post(post)
       DiscourseModerationApi.handle_moderation_result(post, analysis)
     end
@@ -205,7 +209,8 @@ after_initialize do
 
   # For non-blocking moderation, analyze after the post is created
   on(:post_created) do |post|
-    if post_create_behaviours.include?(SiteSetting.moderation_api_flagging_behavior) && DiscourseModerationApi.should_moderate?(post)
+    if post_create_behaviours.include?(SiteSetting.moderation_api_flagging_behavior) &&
+         DiscourseModerationApi.should_moderate?(post)
       analysis = DiscourseModerationApi::ModerationService.analyze_post(post)
       DiscourseModerationApi.handle_moderation_result(post, analysis)
     end
@@ -219,10 +224,8 @@ after_initialize do
     end
   end
 
-   # Add webhook handler
+  # Add webhook handler
   Discourse::Application.routes.append do
     post "/moderation-api/webhook" => "discourse_moderation_api/webhooks#receive"
   end
-
-
 end
