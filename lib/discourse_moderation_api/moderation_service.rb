@@ -87,18 +87,18 @@ module ::DiscourseModerationApi
 
         Rails.logger.debug("API Response: #{analysis.inspect}")
 
-        return { approved: !analysis.flagged }
+        { approved: !analysis.flagged }
       rescue ModerationApi::ApiError => e
         Rails.logger.error("Moderation API error: #{e.message}")
         Rails.logger.error("Response body: #{e.response_body}") if e.respond_to?(:response_body)
         Rails.logger.error("Full error: #{e.full_message}")
         Rails.logger.error(e.backtrace.join("\n"))
         # Return approved by default in case of API errors
-        return { approved: true }
+        { approved: true }
       rescue StandardError => e
         Rails.logger.error("Unexpected error in moderation service: #{e.message}")
         Rails.logger.error(e.backtrace.join("\n"))
-        return { approved: true }
+        { approved: true }
       end
     end
   end

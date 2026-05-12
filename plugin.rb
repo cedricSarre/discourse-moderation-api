@@ -129,7 +129,7 @@ module ::DiscourseModerationApi
     end
 
     Rails.logger.debug("LOG:ModerationAPI: Post #{post.id} will be moderated")
-    return true
+    true
   end
 
   def self.handle_moderation_result(post, analysis)
@@ -138,10 +138,10 @@ module ::DiscourseModerationApi
     case SiteSetting.moderation_api_flagging_behavior
     when "Block post"
       post.errors.add(:base, SiteSetting.moderation_api_block_message)
-      return false
+      false
     when "Queue for review"
       queue_post_for_review(post)
-      return false
+      false
     when "Flag post"
       PostActionCreator.create(
         system_user,
@@ -149,9 +149,9 @@ module ::DiscourseModerationApi
         :inappropriate,
         message: "Flagged by Moderation API",
       )
-      return false
+      false
     when "Nothing"
-      return nil
+      nil
     end
   end
 
