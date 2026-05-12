@@ -6,23 +6,29 @@ module ::DiscourseModerationApi
       Rails.logger.debug("Analyzing post content")
 
       topic_title = nil
-      if post.post_number == 1
-        topic_title = post.topic.title
-      end
+      topic_title = post.topic.title if post.post_number == 1
 
       analyze_content(
         content: post.raw,
         author_id: post.user_id.to_s,
         context_id: post.topic_id.to_s,
         content_id: post.id&.to_s || "pending_#{Time.now.to_i}",
-        content_url: "#{Discourse.base_url}/t/#{post.topic.slug}/#{post.topic_id}/#{post.post_number}",
+        content_url:
+          "#{Discourse.base_url}/t/#{post.topic.slug}/#{post.topic_id}/#{post.post_number}",
         topic_title: topic_title,
       )
     end
 
     private
 
-    def self.analyze_content(content:, author_id:, context_id:, content_id:, content_url:, topic_title:)
+    def self.analyze_content(
+      content:,
+      author_id:,
+      context_id:,
+      content_id:,
+      content_url:,
+      topic_title:
+    )
       Rails.logger.info("Analyzing content with Moderation API")
 
       begin
@@ -40,39 +46,34 @@ module ::DiscourseModerationApi
           "Author ID: #{author_id}, Context ID: #{context_id}, Content ID: #{content_id}",
         )
 
-        params = { value: {
-          type: "object",
-          data: { },
+        params = {
+          value: {
+            type: "object",
+            data: {
+            },
           },
           doNotStore: false,
-          metadata: { link: content_url },
+          metadata: {
+            link: content_url,
+          },
         }
 
         if topic_title.present?
-          params[:value][:data]["title"] = {
-            type: "text",
-            value: topic_title,
-          }
+          params[:value][:data]["title"] = { type: "text", value: topic_title }
         end
 
         # add this after to have the order nice
-        params[:value][:data]["post"] = {
-          type: "text",
-          value: content,
-        }
+        params[:value][:data]["post"] = { type: "text", value: content }
 
         # Add image URLs if present
         if content.present?
           # Extract image URLs from post content using Discourse's built-in cooked parsing
           doc = Nokogiri::HTML5.fragment(PrettyText.cook(content))
-          image_urls = doc.css('img').map { |img| img['src'] }.compact
-          
+          image_urls = doc.css("img").map { |img| img["src"] }.compact
+
           image_urls.each_with_index do |url, index|
-            full_url = url.start_with?('http') ? url : "#{Discourse.base_url}#{url}"
-            params[:value][:data]["image-#{index + 1}"] = {
-              type: "image", 
-              value: full_url
-            }
+            full_url = url.start_with?("http") ? url : "#{Discourse.base_url}#{url}"
+            params[:value][:data]["image-#{index + 1}"] = { type: "image", value: full_url }
           end
         end
 
@@ -87,18 +88,18 @@ module ::DiscourseModerationApi
 
         Rails.logger.debug("API Response: #{analysis.inspect}")
 
-        return { approved: !analysis.flagged }
+        { approved: !analysis.flagged }
       rescue ModerationApi::ApiError => e
         Rails.logger.error("Moderation API error: #{e.message}")
         Rails.logger.error("Response body: #{e.response_body}") if e.respond_to?(:response_body)
         Rails.logger.error("Full error: #{e.full_message}")
         Rails.logger.error(e.backtrace.join("\n"))
         # Return approved by default in case of API errors
-        return { approved: true }
+        { approved: true }
       rescue StandardError => e
         Rails.logger.error("Unexpected error in moderation service: #{e.message}")
         Rails.logger.error(e.backtrace.join("\n"))
-        return { approved: true }
+        { approved: true }
       end
     end
   end
